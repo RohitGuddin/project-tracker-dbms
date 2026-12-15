@@ -153,6 +153,79 @@ def dashboard():
         """
     )
 
+    # Chart datasets for interactive Chart.js visualizations
+    project_chart_rows = query_all(
+        """
+        SELECT
+            p.name AS project_name,
+            SUM(CASE WHEN t.status = 'Done'        THEN 1 ELSE 0 END) AS done_count,
+            SUM(CASE WHEN t.status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress_count,
+            SUM(CASE WHEN t.status = 'To Do'       THEN 1 ELSE 0 END) AS todo_count
+        FROM Project p
+        LEFT JOIN Task t ON p.project_id = t.project_id
+        GROUP BY p.project_id, p.name
+        ORDER BY p.project_id ASC
+        """
+    )
+
+    status_counts = query_all(
+        """
+        SELECT status, COUNT(*) AS cnt
+        FROM Task
+        GROUP BY status
+        """
+    )
+
+    priority_counts = query_all(
+        """
+        SELECT priority, COUNT(*) AS cnt
+        FROM Task
+        GROUP BY priority
+        """
+    )
+
+    employee_workload = query_all(
+        f"""
+        SELECT
+            e.name AS employee_name,
+            SUM(CASE WHEN t.status = 'Done'        THEN 1 ELSE 0 END) AS done_count,
+            SUM(CASE WHEN t.status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress_count,
+            SUM(CASE WHEN t.status = 'To Do'       THEN 1 ELSE 0 END) AS todo_count,
+            SUM(CASE WHEN t.due_date < {today} AND t.status <> 'Done' THEN 1 ELSE 0 END) AS overdue_count
+        FROM Employee e
+        LEFT JOIN Task t ON e.emp_id = t.emp_id
+        GROUP BY e.emp_id, e.name
+        ORDER BY e.emp_id ASC
+        """
+    )
+
+    status_map = {r["status"]: r["cnt"] for r in status_counts}
+    priority_map = {r["priority"]: r["cnt"] for r in priority_counts}
+
+    chart_data = {
+        "projects": {
+            "labels": [r["project_name"] for r in project_chart_rows],
+            "done": [r["done_count"] or 0 for r in project_chart_rows],
+            "in_progress": [r["in_progress_count"] or 0 for r in project_chart_rows],
+            "todo": [r["todo_count"] or 0 for r in project_chart_rows],
+        },
+        "status": {
+            "labels": list(STATUSES),
+            "counts": [status_map.get(s, 0) for s in STATUSES],
+        },
+        "priority": {
+            "labels": list(PRIORITIES),
+            "counts": [priority_map.get(p, 0) for p in PRIORITIES],
+        },
+        "employees": {
+            "labels": [r["employee_name"] for r in employee_workload],
+            "done": [r["done_count"] or 0 for r in employee_workload],
+            "in_progress": [r["in_progress_count"] or 0 for r in employee_workload],
+            "todo": [r["todo_count"] or 0 for r in employee_workload],
+            "overdue": [r["overdue_count"] or 0 for r in employee_workload],
+        },
+    }
+
     return render_template(
         "dashboard.html",
         summary=summary,
@@ -161,6 +234,7 @@ def dashboard():
         upcoming_deadlines=upcoming_deadlines,
         leaderboard=leaderboard,
         unassigned_employees=unassigned_employees,
+        chart_data=chart_data,
     )
 
 
@@ -419,3 +493,4 @@ def health():
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "5050"))
     app.run(host="127.0.0.1", port=port, debug=True)
+

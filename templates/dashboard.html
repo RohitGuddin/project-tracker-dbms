@@ -37,6 +37,65 @@
     </div>
 </section>
 
+<!-- Interactive Charts Section -->
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header">
+            <h2>Project Task Breakdown</h2>
+            <div class="chart-toggle" id="projectChartToggle">
+                <button type="button" class="active" data-mode="stacked">Stacked</button>
+                <button type="button" data-mode="grouped">Grouped</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="chart-wrap">
+                <canvas id="projectBarChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2>Employee Workload</h2>
+            <span class="muted">Hover for breakdown</span>
+        </div>
+        <div class="card-body">
+            <div class="chart-wrap">
+                <canvas id="employeeWorkloadChart"></canvas>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header">
+            <h2>Tasks by Status</h2>
+            <span class="muted">Click slice to filter</span>
+        </div>
+        <div class="card-body">
+            <div class="chart-wrap-sm">
+                <canvas id="statusDoughnutChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2>Tasks by Priority</h2>
+            <div class="chart-toggle" id="priorityChartToggle">
+                <button type="button" class="active" data-type="bar">Bar</button>
+                <button type="button" data-type="polarArea">Polar</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="chart-wrap-sm">
+                <canvas id="priorityChart"></canvas>
+            </div>
+        </div>
+    </section>
+</div>
+
 <div class="grid-2">
     <section class="card">
         <div class="card-header">
@@ -173,4 +232,187 @@
         {% endif %}
     </section>
 </div>
+
+<script id="chart-data" type="application/json">{{ chart_data|tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const data = JSON.parse(document.getElementById("chart-data").textContent);
+
+    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif';
+    Chart.defaults.color = '#64748b';
+
+    // 1. Project Task Breakdown Bar Chart (Stacked / Grouped toggle)
+    const projectCtx = document.getElementById("projectBarChart").getContext("2d");
+    const projectChart = new Chart(projectCtx, {
+        type: "bar",
+        data: {
+            labels: data.projects.labels,
+            datasets: [
+                {
+                    label: "Done",
+                    data: data.projects.done,
+                    backgroundColor: "#10b981",
+                    borderRadius: 5,
+                },
+                {
+                    label: "In Progress",
+                    data: data.projects.in_progress,
+                    backgroundColor: "#4f46e5",
+                    borderRadius: 5,
+                },
+                {
+                    label: "To Do",
+                    data: data.projects.todo,
+                    backgroundColor: "#94a3b8",
+                    borderRadius: 5,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+                legend: { position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
+            },
+            scales: {
+                x: { stacked: true, grid: { display: false } },
+                y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: "#f1f5f9" } },
+            },
+        },
+    });
+
+    document.querySelectorAll("#projectChartToggle button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll("#projectChartToggle button").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            const stacked = btn.dataset.mode === "stacked";
+            projectChart.options.scales.x.stacked = stacked;
+            projectChart.options.scales.y.stacked = stacked;
+            projectChart.update();
+        });
+    });
+
+    // 2. Employee Workload Horizontal Stacked Bar Chart
+    const empCtx = document.getElementById("employeeWorkloadChart").getContext("2d");
+    new Chart(empCtx, {
+        type: "bar",
+        data: {
+            labels: data.employees.labels,
+            datasets: [
+                { label: "Done", data: data.employees.done, backgroundColor: "#10b981", borderRadius: 4 },
+                { label: "In Progress", data: data.employees.in_progress, backgroundColor: "#4f46e5", borderRadius: 4 },
+                { label: "To Do", data: data.employees.todo, backgroundColor: "#94a3b8", borderRadius: 4 },
+                { label: "Overdue", data: data.employees.overdue, backgroundColor: "#dc2626", borderRadius: 4 },
+            ],
+        },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+                legend: { position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
+            },
+            scales: {
+                x: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: "#f1f5f9" } },
+                y: { stacked: true, grid: { display: false } },
+            },
+        },
+    });
+
+    // 3. Tasks by Status Doughnut Chart (Click slice to filter /tasks)
+    const statusCtx = document.getElementById("statusDoughnutChart").getContext("2d");
+    new Chart(statusCtx, {
+        type: "doughnut",
+        data: {
+            labels: data.status.labels,
+            datasets: [
+                {
+                    data: data.status.counts,
+                    backgroundColor: ["#94a3b8", "#4f46e5", "#10b981"],
+                    borderWidth: 2,
+                    borderColor: "#ffffff",
+                    hoverOffset: 8,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "62%",
+            onClick: (_, elements) => {
+                if (elements.length > 0) {
+                    const idx = elements[0].index;
+                    const status = encodeURIComponent(data.status.labels[idx]);
+                    window.location.href = "{{ url_for('tasks') }}?status=" + status;
+                }
+            },
+            plugins: {
+                legend: { position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
+            },
+        },
+    });
+
+    // 4. Tasks by Priority Chart (Bar / PolarArea toggle + click to filter)
+    const priorityCtx = document.getElementById("priorityChart").getContext("2d");
+    const priorityColors = ["#dc2626", "#d97706", "#0284c7", "#64748b"];
+
+    function buildPriorityConfig(type) {
+        return {
+            type: type,
+            data: {
+                labels: data.priority.labels,
+                datasets: [
+                    {
+                        label: "Tasks",
+                        data: data.priority.counts,
+                        backgroundColor: type === "polarArea"
+                            ? ["rgba(220,38,38,0.75)", "rgba(217,119,6,0.75)", "rgba(2,132,199,0.75)", "rgba(100,116,139,0.75)"]
+                            : priorityColors,
+                        borderRadius: type === "bar" ? 6 : 0,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                onClick: (_, elements) => {
+                    if (elements.length > 0) {
+                        const idx = elements[0].index;
+                        const prio = encodeURIComponent(data.priority.labels[idx]);
+                        window.location.href = "{{ url_for('tasks') }}?priority=" + prio;
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: type === "polarArea",
+                        position: "bottom",
+                        labels: { boxWidth: 12, usePointStyle: true },
+                    },
+                },
+                scales: type === "bar"
+                    ? {
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: "#f1f5f9" } },
+                    }
+                    : {},
+            },
+        };
+    }
+
+    let priorityChart = new Chart(priorityCtx, buildPriorityConfig("bar"));
+
+    document.querySelectorAll("#priorityChartToggle button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll("#priorityChartToggle button").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            priorityChart.destroy();
+            priorityChart = new Chart(priorityCtx, buildPriorityConfig(btn.dataset.type));
+        });
+    });
+})();
+</script>
 {% endblock %}
+
