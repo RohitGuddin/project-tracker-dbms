@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Project &amp; Task Overview</h1>
+        <p>Live metrics powered by relational queries, views, and window functions.</p>
+    </div>
+    <a href="{{ url_for('tasks') }}" class="btn btn-primary">+ New Task</a>
+</div>
+
+<section class="kpi-grid">
+    <div class="kpi-card kpi-primary">
+        <div class="kpi-label">Total Projects</div>
+        <div class="kpi-value">{{ summary.total_projects or 0 }}</div>
+        <div class="kpi-sub">{{ upcoming_deadlines|length }} due within 30 days</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Total Tasks</div>
+        <div class="kpi-value">{{ summary.total_tasks or 0 }}</div>
+        <div class="kpi-sub">{{ summary.in_progress_tasks or 0 }} currently in progress</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-label">Completion Rate</div>
+        <div class="kpi-value">{{ summary.overall_pct }}%</div>
+        <div class="kpi-sub">{{ summary.completed_tasks or 0 }} of {{ summary.total_tasks or 0 }} tasks done</div>
+    </div>
+    <div class="kpi-card kpi-danger">
+        <div class="kpi-label">Overdue Tasks</div>
+        <div class="kpi-value">{{ summary.overdue_tasks or 0 }}</div>
+        <div class="kpi-sub">
+            <a href="{{ url_for('tasks', overdue='1') }}" style="color: var(--danger); text-decoration: none; font-weight: 600;">
+                View overdue &rarr;
+            </a>
+        </div>
+    </div>
+</section>
+
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header">
+            <h2>Project Completion</h2>
+            <a href="{{ url_for('projects') }}" class="muted" style="text-decoration: none;">All projects &rarr;</a>
+        </div>
+        <div class="card-body">
+            {% if project_progress %}
+                {% for p in project_progress %}
+                    <div class="progress-item">
+                        <div class="progress-meta">
+                            <strong>{{ p.project_name }}</strong>
+                            <span class="muted">
+                                {{ p.completed_tasks }}/{{ p.total_tasks }} tasks · <strong>{{ p.completion_percentage }}%</strong>
+                            </span>
+                        </div>
+                        <div class="progress-track">
+                            <div class="progress-fill {% if p.completion_percentage == 100 %}done{% endif %}"
+                                 style="width: {{ p.completion_percentage }}%;"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">No projects found.</div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2>Employee Leaderboard (RANK())</h2>
+            <a href="{{ url_for('employees') }}" class="muted" style="text-decoration: none;">Manage team &rarr;</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Employee</th>
+                        <th>Role</th>
+                        <th>Done / Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in leaderboard %}
+                        <tr>
+                            <td><span class="rank-badge">#{{ emp.completion_rank }}</span></td>
+                            <td><strong>{{ emp.employee_name }}</strong></td>
+                            <td class="muted">{{ emp.role }}</td>
+                            <td><strong>{{ emp.completed_tasks }}</strong> / {{ emp.total_tasks }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header">
+            <h2>Overdue Tasks (vw_overdue_tasks)</h2>
+            <span class="badge badge-critical">{{ overdue_list|length }} overdue</span>
+        </div>
+        {% if overdue_list %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Task</th>
+                            <th>Assignee</th>
+                            <th>Priority</th>
+                            <th>Late By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in overdue_list %}
+                            <tr class="row-overdue">
+                                <td>
+                                    <strong>{{ t.task_title }}</strong><br>
+                                    <span class="muted">{{ t.project_name }} · Due {{ t.due_date }}</span>
+                                </td>
+                                <td>{{ t.assigned_to }}</td>
+                                <td><span class="badge badge-{{ t.priority|lower }}">{{ t.priority }}</span></td>
+                                <td><strong style="color: var(--danger);">{{ t.days_overdue }}d</strong></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">No overdue tasks right now.</div>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2>Upcoming Deadlines (Next 30 Days)</h2>
+        </div>
+        {% if upcoming_deadlines %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Project</th>
+                            <th>Deadline</th>
+                            <th>Days Left</th>
+                            <th>Open Tasks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in upcoming_deadlines %}
+                            <tr>
+                                <td><strong>{{ p.project_name }}</strong></td>
+                                <td>{{ p.deadline }}</td>
+                                <td><span class="badge badge-high">{{ p.days_left }} days</span></td>
+                                <td>{{ p.remaining_open_tasks }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">No project deadlines in the next 30 days.</div>
+        {% endif %}
+
+        {% if unassigned_employees %}
+            <div class="card-body" style="border-top: 1px solid var(--border); background: var(--surface-muted);">
+                <div class="muted" style="font-weight: 600; margin-bottom: 0.35rem;">Unassigned Employees (0 Tasks)</div>
+                {% for u in unassigned_employees %}
+                    <span class="badge badge-low">{{ u.name }} · {{ u.role }}</span>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

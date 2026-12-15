@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Projects</h1>
+        <p>Manage project timelines, completion percentages, and deadlines.</p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h2>Create New Project</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('projects') }}" class="form-grid">
+            <div class="field" style="grid-column: span 2;">
+                <label for="name">Project Name</label>
+                <input type="text" id="name" name="name" placeholder="e.g., AI Support Chatbot" required maxlength="80">
+            </div>
+            <div class="field">
+                <label for="start_date">Start Date</label>
+                <input type="date" id="start_date" name="start_date" required>
+            </div>
+            <div class="field">
+                <label for="deadline">Deadline</label>
+                <input type="date" id="deadline" name="deadline" required>
+            </div>
+            <div class="field">
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Add Project</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <h2>All Projects ({{ projects|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Project Name</th>
+                    <th>Timeline</th>
+                    <th>Duration</th>
+                    <th>Completion</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in projects %}
+                    <tr>
+                        <td class="muted">#{{ p.project_id }}</td>
+                        <td>
+                            <a href="{{ url_for('tasks', project_id=p.project_id) }}"
+                               style="color: var(--text); text-decoration: none; font-weight: 600;">
+                                {{ p.name }}
+                            </a>
+                        </td>
+                        <td class="muted">{{ p.start_date }} &rarr; {{ p.deadline }}</td>
+                        <td>
+                            {{ p.duration_days }}d
+                            {% if p.days_remaining >= 0 %}
+                                <span class="muted">({{ p.days_remaining }}d left)</span>
+                            {% else %}
+                                <span class="muted">(ended)</span>
+                            {% endif %}
+                        </td>
+                        <td style="min-width: 180px;">
+                            <div class="progress-meta" style="margin-bottom: 0.25rem;">
+                                <span class="muted">{{ p.completed_tasks }}/{{ p.total_tasks }} tasks</span>
+                                <strong>{{ p.completion_percentage }}%</strong>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill {% if p.completion_percentage == 100 %}done{% endif %}"
+                                     style="width: {{ p.completion_percentage }}%;"></div>
+                            </div>
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('delete_project', project_id=p.project_id) }}"
+                                  onsubmit="return confirm('Delete project {{ p.name }}?');">
+                                <button type="submit" class="btn btn-danger-ghost">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

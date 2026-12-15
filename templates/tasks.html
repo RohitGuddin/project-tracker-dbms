@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Tasks</h1>
+        <p>Assign tasks, update statuses, and track priorities across projects.</p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h2>Add New Task</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('tasks') }}" class="form-grid">
+            <div class="field" style="grid-column: span 2;">
+                <label for="title">Task Title</label>
+                <input type="text" id="title" name="title" placeholder="e.g., Implement API rate limiting" required maxlength="100">
+            </div>
+            <div class="field">
+                <label for="project_id">Project</label>
+                <select id="project_id" name="project_id" required>
+                    <option value="">Select project...</option>
+                    {% for p in projects %}
+                        <option value="{{ p.project_id }}">{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="emp_id">Assignee</label>
+                <select id="emp_id" name="emp_id" required>
+                    <option value="">Select employee...</option>
+                    {% for e in employees %}
+                        <option value="{{ e.emp_id }}">{{ e.name }} ({{ e.role }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="priority">Priority</label>
+                <select id="priority" name="priority">
+                    {% for pr in priorities %}
+                        <option value="{{ pr }}" {% if pr == 'Medium' %}selected{% endif %}>{{ pr }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="status">Status</label>
+                <select id="status" name="status">
+                    {% for st in statuses %}
+                        <option value="{{ st }}" {% if st == 'To Do' %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="due_date">Due Date</label>
+                <input type="date" id="due_date" name="due_date" required>
+            </div>
+            <div class="field">
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Create Task</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <h2>Filter Tasks ({{ tasks|length }})</h2>
+        {% if filters.project_id or filters.emp_id or filters.status or filters.priority or filters.overdue %}
+            <a href="{{ url_for('tasks') }}" class="btn btn-ghost" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">Clear filters</a>
+        {% endif %}
+    </div>
+    <div class="card-body" style="border-bottom: 1px solid var(--border); background: var(--surface-muted);">
+        <form method="GET" action="{{ url_for('tasks') }}" class="form-grid">
+            <div class="field">
+                <label>Project</label>
+                <select name="project_id">
+                    <option value="">All projects</option>
+                    {% for p in projects %}
+                        <option value="{{ p.project_id }}" {% if filters.project_id == p.project_id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Assignee</label>
+                <select name="emp_id">
+                    <option value="">All employees</option>
+                    {% for e in employees %}
+                        <option value="{{ e.emp_id }}" {% if filters.emp_id == e.emp_id %}selected{% endif %}>{{ e.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Priority</label>
+                <select name="priority">
+                    <option value="">All priorities</option>
+                    {% for pr in priorities %}
+                        <option value="{{ pr }}" {% if filters.priority == pr %}selected{% endif %}>{{ pr }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Status</label>
+                <select name="status">
+                    <option value="">All statuses</option>
+                    {% for st in statuses %}
+                        <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; padding-bottom: 0.45rem;">
+                    <input type="checkbox" name="overdue" value="1" {% if filters.overdue %}checked{% endif %}>
+                    Overdue only
+                </label>
+            </div>
+            <div class="field">
+                <button type="submit" class="btn btn-ghost" style="width: 100%;">Apply Filter</button>
+            </div>
+        </form>
+    </div>
+
+    {% if tasks %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Task</th>
+                        <th>Project</th>
+                        <th>Assignee</th>
+                        <th>Priority</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in tasks %}
+                        <tr class="{% if t.is_overdue %}row-overdue{% endif %}">
+                            <td class="muted">#{{ t.task_id }}</td>
+                            <td>
+                                <strong>{{ t.title }}</strong>
+                                {% if t.is_overdue %}
+                                    <span class="badge badge-critical" style="margin-left: 0.35rem;">Overdue</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ t.project_name }}</td>
+                            <td>
+                                {{ t.employee_name }}<br>
+                                <span class="muted">{{ t.employee_role }}</span>
+                            </td>
+                            <td><span class="badge badge-{{ t.priority|lower }}">{{ t.priority }}</span></td>
+                            <td>{{ t.due_date }}</td>
+                            <td>
+                                <form method="POST" action="{{ url_for('update_task_status', task_id=t.task_id) }}" class="inline-form">
+                                    <select name="status" onchange="this.form.submit()">
+                                        {% for st in statuses %}
+                                            <option value="{{ st }}" {% if t.status == st %}selected{% endif %}>{{ st }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </form>
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('delete_task', task_id=t.task_id) }}"
+                                      onsubmit="return confirm('Delete task #{{ t.task_id }}?');">
+                                    <button type="submit" class="btn btn-danger-ghost">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">No tasks match the selected filters.</div>
+    {% endif %}
+</section>
+{% endblock %}

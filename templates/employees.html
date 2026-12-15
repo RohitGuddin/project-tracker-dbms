@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Employees{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Employees</h1>
+        <p>Monitor team workload, completion ranks, and unassigned members.</p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h2>Add Team Member</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('employees') }}" class="form-grid">
+            <div class="field">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" placeholder="e.g., Siddharth Rao" required maxlength="50">
+            </div>
+            <div class="field">
+                <label for="role">Role</label>
+                <input type="text" id="role" name="role" placeholder="e.g., Software Engineer" required maxlength="40">
+            </div>
+            <div class="field">
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Add Employee</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <h2>Team Workload &amp; Ranking ({{ employees|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>To Do</th>
+                    <th>In Progress</th>
+                    <th>Done</th>
+                    <th>Overdue</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in employees %}
+                    <tr>
+                        <td><span class="rank-badge">#{{ e.completion_rank }}</span></td>
+                        <td>
+                            <a href="{{ url_for('tasks', emp_id=e.emp_id) }}"
+                               style="color: var(--text); text-decoration: none; font-weight: 600;">
+                                {{ e.name }}
+                            </a>
+                            {% if e.total_tasks == 0 %}
+                                <span class="badge badge-low" style="margin-left: 0.35rem;">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('update_employee_role', emp_id=e.emp_id) }}" class="inline-form">
+                                <input type="text" name="role" value="{{ e.role }}" maxlength="40" required>
+                                <button type="submit" class="btn btn-ghost" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;">Save</button>
+                            </form>
+                        </td>
+                        <td>{{ e.todo_tasks }}</td>
+                        <td>{{ e.in_progress_tasks }}</td>
+                        <td><strong style="color: var(--success);">{{ e.completed_tasks }}</strong></td>
+                        <td>
+                            {% if e.overdue_tasks > 0 %}
+                                <span class="badge badge-critical">{{ e.overdue_tasks }}</span>
+                            {% else %}
+                                <span class="muted">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('delete_employee', emp_id=e.emp_id) }}"
+                                  onsubmit="return confirm('Delete employee {{ e.name }}?');">
+                                <button type="submit" class="btn btn-danger-ghost">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

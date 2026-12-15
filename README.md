@@ -30,7 +30,36 @@ An SQL-only relational database mini-project built for **MariaDB 10.11+** (and M
 5. `test_cases.sql` — Tests valid insertions/defaults, `CHECK` constraints, foreign key validation, `ON DELETE RESTRICT` behavior, `UNIQUE`, and `NOT NULL` constraints.
 6. `README.md` — Project documentation and execution guide.
 
-## How to Execute in MariaDB 10.11
+## Python Web App (Frontend + Backend)
+
+A lightweight **Flask** web application (`app.py` + `db.py` + `templates/` + `static/style.css`) provides a clean, responsive UI on top of the same `project_tracker` schema.
+
+### Quick Start (Zero-Config SQLite)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python3 app.py
+```
+
+Open `http://127.0.0.1:5050` in your browser. On first run, `db.py` automatically creates `project_tracker.db` with the exact same tables, constraints, `vw_overdue_tasks` view, and sample dataset (8 employees, 5 projects, 26 tasks).
+
+### Connect the Web App to MariaDB 10.11
+
+After loading `schema.sql`, `insert_data.sql`, and `views.sql` into MariaDB, run:
+
+```bash
+export DB_BACKEND=mysql
+export DB_HOST=127.0.0.1
+export DB_PORT=3306
+export DB_USER=root
+export DB_PASSWORD=your_password
+export DB_NAME=project_tracker
+python3 app.py
+```
+
+## How to Execute SQL Scripts in MariaDB 10.11
 
 Open a terminal in this directory and run the scripts in order:
 
